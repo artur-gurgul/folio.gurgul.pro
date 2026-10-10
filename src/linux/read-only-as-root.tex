@@ -1,0 +1,258 @@
+% read-only-as-root.tex — read everything root can read, change nothing, even when started as root:
+% why root is two things (uid 0 + capabilities); three ways — an ordinary uid with CAP_DAC_READ_SEARCH
+% (setpriv), root in a read-only mount view (systemd ProtectSystem=strict), Landlock — and 1 + 3; the
+% measured matrix; the escape through PID 1; the two guards against sudo; traps.
+% Picture: the measured matrix; the D-Bus door out of a sandbox.
+% Sources (checked 2026-10-10):
+%   man7.org capabilities(7) (CAP_DAC_READ_SEARCH: bypass file read + directory read/search checks,
+%     invoke open_by_handle_at(2); all uids leaving 0 clears P, E and A unless SECBIT_KEEP_CAPS /
+%     PR_SET_KEEPCAPS; ambient set; bounding set) · setpriv(1) (--reuid, --regid, --init-groups,
+%     --inh-caps, --ambient-caps, --bounding-set, --no-new-privs, --dump; output seen on util-linux
+%     2.41.5) · docs.kernel.org
+%     userspace-api/no_new_privs (setuid / file caps no longer grant; inherited; never unset)
+%   man7.org systemd.exec(5) (ProtectSystem=strict: whole hierarchy read-only except /dev, /proc, /sys;
+%     ProtectKernelTunables: /proc/sys, /sys, /proc/sysrq-trigger read-only; ProtectControlGroups:
+%     /sys/fs/cgroup read-only; PrivateDevices: new /dev with API pseudo devices only;
+%     CapabilityBoundingSet, AmbientCapabilities, NoNewPrivileges, ReadWritePaths) · systemd-run(1)
+%     (--pty, --pipe, --wait, --collect) · systemd v256 NEWS (run0: a transient unit started by the
+%     service manager, polkit authorises)
+%   man7.org landlock_create_ruleset(2) (Linux 5.13; LANDLOCK_CREATE_RULESET_VERSION returns the
+%     highest ABI, attr NULL + size 0; synopsis calls syscall(2)) · docs.kernel.org userspace-api/landlock
+%     (no_new_privs or CAP_SYS_ADMIN to enforce; "no way to remove"; inherited across clone; ptrace only
+%     into a sub-domain; ABI 6 scopes signals + abstract UNIX sockets; ABI 9 LANDLOCK_ACCESS_FS_RESOLVE_UNIX
+%     for pathname UNIX sockets) · docs.kernel.org admin-guide/LSM/Yama (ptrace_scope 0 = same uid)
+%   docs.kernel.org userspace-api/landlock also: unhandled rights are not denied; REFER denied by
+%     default; best-effort ABI pattern · man7.org chroot(2) ("not intended to be used for any kind of
+%     security purpose") · proc_pid_environ(5) (PTRACE_MODE_READ_FSCREDS)
+%   restic.readthedocs.io "Backing up your system without running restic as root" (setcap
+%     cap_dac_read_search=+ep on the binary; "allows any process executing that binary to bypass
+%     standard file permission checks"; lost when the binary is replaced; ambient caps preferred)
+%   man7.org mount(8) (bind,ro = a read-only mount point, the superblock stays writable; remount,ro =
+%     VFS + superblock) · docs.kernel.org userspace-api/seccomp_filter (no pointer dereference)
+%   github.com/gabrtv/shocker (2014 Docker breakout through open_by_handle_at; Docker 0.8.1–0.11.1
+%     vulnerable, 0.12.0 not)
+%   MEASURED 2026-10-10, Debian 13 (kernel 6.12, systemd 257, util-linux 2.41.5, Landlock ABI 6): one
+%     probe under plain root and under each row of the matrix — open a 0600 root file, append to a 0644
+%     root file, create in a 0755 root dir, append to the caller's own file, `sudo -n true` (the account
+%     has passwordless sudo), `systemd-run --wait --quiet true`; /proc/self/status CapEff + NoNewPrivs.
+% NOT repeated: the five capability sets, the execve rule, seccomp, the LSM list, Yama's levels and the
+% Landlock timeline (linux-security-permissions); systemd's sandboxing directives one by one
+% (systemd-deep); user namespaces and containers (namespaces-cgroups-containers).
+% @labels: area=linux kind=concept platform=backend topic=security,platform-apis
+% @tags: capabilities, no-new-privs, landlock, sandboxing, sudo, systemd, least-privilege, read-only, setpriv
+\documentclass[8pt]{extarticle}
+\usepackage{printup-sheet}
+\usepackage{array}
+
+\newcommand\ct[1]{\texttt{#1}}
+\newcommand\hd[1]{\par\vspace{2pt}\noindent{\small\bfseries\color{sheetBlue}#1}\par\vspace{1pt}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\begin{document}
+
+\sheettitle{Read-only root — read everything, change nothing, though started as root}{linux · folio}
+
+\oneliner{Root is \textbf{two} things: about 41 \textbf{capabilities} and \textbf{uid 0}, the owner
+of most files and the uid that services trust. To read like root and write like nobody, drop
+\emph{both}: an ordinary uid that keeps only \ct{CAP\_DAC\_READ\_SEARCH} (+ \ct{no\_new\_privs}, a
+cut bounding set), then Landlock. A read-only mount view or Landlock \emph{as uid 0} stops the
+process's own writes, but PID 1 still runs a command for it outside every sandbox.}
+
+\vspace{3pt}
+\noindent\begin{tikzpicture}[sheet,
+    hdr/.style={font=\tiny\bfseries, text=sheetBlue, align=center, text width=17mm, inner sep=0.5pt},
+    rl/.style={font=\scriptsize, anchor=west, inner sep=1pt, align=left},
+    cellbase/.style={draw=white, line width=0.6pt, minimum width=17.6mm, minimum height=4.3mm, font=\tiny\bfseries, inner sep=0pt},
+    good/.style={cellbase, fill=sheetGreen!22, text=sheetGreen!35!black},
+    bad/.style={cellbase, fill=sheetRed!20, text=sheetRed!70!black},
+    ctl/.style={cellbase, fill=black!8, text=black!60}]
+  % one row: #1 = row number, #2 = label, #3 = six style/text pairs
+  \newcommand\matrow[3]{%
+    \node[rl] at (0,{-0.47*#1-0.12}) {#2};
+    \foreach \cellstyle/\celltext [count=\col] in {#3}
+      \node[\cellstyle] at ({4.6+1.8*\col},{-0.47*#1-0.12}) {\celltext};}
+  \foreach \head [count=\col] in {read a 0600\\root file, write a 0644\\root file, create in a\\root dir,
+      write its\\own file, \ct{sudo} back\\to root, ask PID 1 to\\run a command}
+    \node[hdr] at ({4.6+1.8*\col},0.36) {\head};
+  \matrow{0}{plain root \textit{(the control)}}{ctl/yes,ctl/yes,ctl/yes,ctl/yes,ctl/yes,ctl/yes}
+  \matrow{1}{\textbf{1}~ uid 1000 + \ct{DAC\_READ\_SEARCH}}{good/yes,good/no,good/no,bad/YES,good/no,good/no}
+  \matrow{2}{\textbf{2}~ uid 0 + read-only mount view}{good/yes,good/no,good/no,good/no,good/no,bad/YES}
+  \matrow{3}{\textbf{3}~ uid 0 + Landlock, no write right}{good/yes,good/no,good/no,good/no,bad/YES,bad/YES}
+  \matrow{4}{\textbf{1 + 3}~ uid 1000 + cap, then Landlock}{good/yes,good/no,good/no,good/no,good/no,good/no}
+  \draw[sheetBlue, thick, rounded corners=1pt] (-0.04,-2.25) rectangle (16.32,-1.75);
+  \node[font=\tiny, text=black!60, anchor=north west, align=left, inner sep=0pt] at (0,-2.33)
+     {Measured 2026-10-10 · Debian 13, kernel 6.12, systemd 257, util-linux 2.41 · write failures:
+      1 \ct{EACCES} · 2 \ct{EROFS} · 3 \ct{EACCES} · \textcolor{sheetRed}{YES} = an ability the
+      option was meant to remove};
+\end{tikzpicture}
+
+\begin{multicols}{2}
+\raggedright
+\footnotesize\setstretch{1.0}
+
+\hd{Root is two things — a read-only process must lose both}
+\begin{itemize}
+  \item \textbf{Capabilities} (0–40): \ct{DAC\_OVERRIDE} skips rwx · \ct{DAC\_READ\_SEARCH} reads
+        any file, searches any directory, \emph{and} \ct{open\_by\_handle\_at(2)} ·
+        \ct{SYS\_ADMIN} mounts and remounts · \ct{SETUID}/\ct{SETGID} are what \ct{sudo} needs.
+  \item \textbf{uid 0 as owner}: DAC asks the \emph{owner} triple first, so uid 0 with an
+        \textbf{empty} capability set still writes every root-owned file with the owner-w bit
+        (\ct{/etc/passwd} is \ct{root 0644}), signals every uid-0 process, and is trusted by
+        services that judge the caller's uid.
+\end{itemize}
+
+\hd{1 · Drop uid 0, keep one capability (setpriv)}
+\begin{lstlisting}[language=bash]
+sudo setpriv --reuid=user --regid=user --init-groups \
+  --inh-caps=+dac_read_search --ambient-caps=+dac_read_search \
+  --bounding-set=-all,+dac_read_search --no-new-privs  CMD
+\end{lstlisting}
+\begin{itemize}
+  \item Ambient needs the cap in inheritable; it survives \ct{execve} of a plain binary, so the
+        children read too. Result: \ct{CapEff 0x4} (bit 2), \ct{NoNewPrivs 1}.
+  \item \ct{-all}: no process of the tree ever holds another capability, a setuid-root binary
+        included.
+  \item Read-only for the \emph{system}, not the account: \ct{\$HOME}, \ct{/tmp} stay writable.
+  \item It reads \emph{files}, not processes: another uid's \ct{/proc/PID/environ}, \ct{mem}
+        … pass a ptrace access check (\ct{PTRACE\_MODE\_READ\_FSCREDS}) instead.
+  \item Unit form: \ct{User=} · \ct{AmbientCapabilities=CAP\_DAC\_READ\_SEARCH} ·
+        \ct{CapabilityBoundingSet=} the same · \ct{NoNewPrivileges=yes}.
+\end{itemize}
+
+\hd{2 · Stay root in a read-only mount view (systemd)}
+\begin{lstlisting}[language=bash]
+sudo systemd-run --pty --wait --collect \
+  -p ProtectSystem=strict -p ReadWritePaths=/out \
+  -p ProtectKernelTunables=yes -p ProtectControlGroups=yes \
+  -p PrivateDevices=yes -p NoNewPrivileges=yes \
+  -p CapabilityBoundingSet=CAP_DAC_READ_SEARCH  CMD
+\end{lstlisting}
+\begin{itemize}
+  \item \ct{strict}: the whole tree read-only in the unit's own mount namespace, \textbf{except}
+        \ct{/dev}, \ct{/proc}, \ct{/sys} $\to$ \ct{ProtectKernelTunables} (\ct{/proc/sys},
+        \ct{/sys}), \ct{ProtectControlGroups} (\ct{/sys/fs/cgroup}), \ct{PrivateDevices} (a
+        \ct{/dev} of pseudo devices only).
+  \item Keep \ct{CAP\_SYS\_ADMIN} and one \ct{mount -o remount,rw} undoes the view.
+  \item Measured: uid 0 here ran with \ct{CapEff 0x4} — a full set is not part of being uid 0;
+        the bounding set caps root too.
+  \item \ct{--pty} / \ct{--pipe}: output to you, not the journal · \ct{--wait --collect}: block,
+        leave no failed unit.
+\end{itemize}
+
+\hd{3 · Landlock: the process locks itself (5.13+)}
+\begin{itemize}
+  \item Unprivileged; enforcing needs \ct{no\_new\_privs} (or \ct{CAP\_SYS\_ADMIN});
+        \textbf{no way to remove} it; inherited by every child; binds \textbf{any uid},
+        root included.
+  \item \ct{landlock\_create\_ruleset(NULL, 0, ...\_VERSION)} $\to$ highest ABI (6 on 6.12).
+        Raw \ct{syscall(2)}, as in the man page's synopsis.
+  \item \textbf{Read-only recipe}: \emph{handle} every write right (\ct{WRITE\_FILE},
+        \ct{REMOVE\_*}, \ct{MAKE\_*}, \ct{REFER}, \ct{TRUNCATE}), add \textbf{no rule} $\to$
+        no write anywhere; read and execute stay untouched.
+  \item Only \textbf{handled} rights are denied; the rest pass (\ct{REFER} is denied as soon as
+        Landlock is on). Older kernel: drop the rights its ABI lacks, the documented
+        \textbf{best-effort} pattern.
+  \item ptrace only into a sub-domain · ABI 6 scopes signals + abstract UNIX sockets · ABI 9:
+        \ct{FS\_RESOLVE\_UNIX} gates pathname sockets made outside the domain.
+\end{itemize}
+\begin{lstlisting}[language=C]
+#include <linux/landlock.h> /* + sys/syscall.h, sys/prctl.h */
+struct landlock_ruleset_attr ra = { .handled_access_fs =
+  LANDLOCK_ACCESS_FS_WRITE_FILE  | LANDLOCK_ACCESS_FS_TRUNCATE |
+  LANDLOCK_ACCESS_FS_REMOVE_FILE | LANDLOCK_ACCESS_FS_REMOVE_DIR |
+  LANDLOCK_ACCESS_FS_MAKE_REG    | /* + every MAKE_*, REFER */
+  0 };
+int fd = syscall(SYS_landlock_create_ruleset, &ra, sizeof ra, 0);
+prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0);
+syscall(SYS_landlock_restrict_self, fd, 0); /* no rule: no write */
+\end{lstlisting}
+
+\columnbreak
+
+\hd{The door out: uid 0 asks PID 1}
+\noindent\begin{tikzpicture}[sheet,
+    b/.style={box, font=\tiny, text width=19mm, inner sep=1.5pt},
+    l/.style={font=\tiny, text=black!70, align=center, inner sep=1pt}]
+  \node[b, draw=sheetGrey, fill=black!5] (p) at (0,0) {tool, \textbf{uid 0}\\read-only view or\\Landlock domain};
+  \node[b] (s) at (2.95,0) {\textbf{PID 1}\\systemd\\(system bus)};
+  \node[b, draw=sheetRed, fill=sheetRed!8] (u) at (5.9,0) {new unit: uid 0,\\every capability,\\\textbf{no} sandbox};
+  \node[b, draw=sheetGreen!60!black, fill=sheetGreen!8] (d) at (5.9,-1.15) {the disk};
+  \draw[hot] (p) -- node[l, above]{D-Bus} node[l, below]{ask} (s);
+  \draw[hot] (s) -- node[l, above]{starts} (u);
+  \draw[hot] (u) -- node[l, right]{writes} (d);
+  \draw[flow, dashed, draw=sheetRed] (p.south) |- node[l, pos=0.75, below]{EROFS / EACCES} (d.west);
+\end{tikzpicture}
+\par
+Measured: \ct{systemd-run --wait true} (a D-Bus \ct{StartTransientUnit}) \textbf{succeeded}
+inside 2 and 3, and was refused as uid 1000. run0 uses the same door (a transient unit started by
+PID 1). So 2 and 3 alone are \textbf{hardening}, not a boundary against root; only 1 changes who
+the process is. Possible ways to shut the door, not measured: \ct{RestrictAddressFamilies=}
+without \ct{AF\_UNIX}, or hiding the bus socket (\ct{InaccessiblePaths=}); Landlock ABI 9's
+\ct{FS\_RESOLVE\_UNIX}\unverified.
+
+\hd{Getting root back — two independent guards}
+{\scriptsize\setlength\tabcolsep{3pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{bounding set} & \textbf{\ct{no\_new\_privs}} & \textbf{\ct{sudo -n true}} (passwordless) \\
+\midrule
+\ct{-all,+dac\_read\_search} & on & refused \\
+\ct{-all,+dac\_read\_search} & off & refused: a setuid exec gains caps only inside B \\
+full & on & refused: setuid / file caps no longer grant \\
+full & off & \textcolor{sheetRed}{\textbf{full root again}} \\
+\bottomrule
+\end{tabular}}
+
+\hd{Traps}
+\begin{itemize}
+  \trap{Moving every uid off 0 \textbf{clears} P, E and A unless \ct{SECBIT\_KEEP\_CAPS} — a
+        hand-rolled \ct{setresuid()} then \ct{capset()} ends with nothing.}
+  \trap{Yama \ct{ptrace\_scope=0} (classic): a tool running as \emph{your} uid can trace your
+        shell and act through it. Use a dedicated account, scope $\geq$1, or Landlock.}
+  \trap{\ct{DAC\_READ\_SEARCH} includes \ct{open\_by\_handle\_at(2)}: open by kernel handle, not
+        path — the 2014 \emph{Shocker} Docker breakout (0.11.1 and older). Right for ``read
+        everything'', never for a process meant to see less.}
+  \trap{Peer-authenticated services (PostgreSQL \ct{peer}, the system bus) judge the real uid: as
+        root, the tool is someone else to them.}
+  \trap{\ct{chroot} is no sandbox: chroot(2) itself says it is ``not intended to be used for any
+        kind of security purpose''.}
+  \trap{\ct{setcap cap\_dac\_read\_search+ep tool} hands the capability to \textbf{every} caller
+        of that file, for good (read \ct{/etc/shadow} through it). restic documents exactly this
+        for root-free backups, warns so, and prefers ambient capabilities; replacing the binary
+        drops the file caps. \ct{no\_new\_privs} turns file caps off.}
+\end{itemize}
+
+\hd{Other approaches, and why they fall short}
+\begin{itemize}
+  \item \ct{sudo -u nobody CMD}: no capability left, so root-only files simply fail.
+  \item \ct{mount -o remount,ro /}: VFS \emph{and} superblock — read-only for every process on the
+        host, not for one.
+  \item \ct{mount --bind -o ro}: only that mount point; the original stays writable through its
+        own path.
+  \item seccomp-bpf: sees the syscall number and raw args, never a path — it can refuse
+        \ct{O\_WRONLY} opens or \ct{unlink}, not ``everything except \ct{/out}''.
+\end{itemize}
+
+\hd{Check a process}
+\begin{itemize}
+  \item \ct{grep -E '\textasciicircum(Uid|Cap|NoNewPrivs)' /proc/PID/status}. Measured \ct{CapEff}:
+        plain root \ct{000001ffffffffff} (41 bits, 0–40) · option 1 \ct{0000000000000004}.
+  \item \ct{setpriv --dump} (util-linux, no extra package): uid / euid / gid, groups,
+        \ct{no\_new\_privs}, the inheritable, ambient and bounding sets \emph{by name}, securebits,
+        the AppArmor profile.
+  \item Landlock active? \ct{landlock} in \ct{/sys/kernel/security/lsm}. Yama:
+        \ct{/proc/sys/kernel/yama/ptrace\_scope}.
+\end{itemize}
+
+\hd{Remember}
+\textbf{Read like root, write like nobody:} ordinary uid + \ct{DAC\_READ\_SEARCH} + cut bounding
+set + \ct{no\_new\_privs}, then Landlock inside — the only row with no \textcolor{sheetRed}{YES}.
+
+\end{multicols}
+
+\noindent{\raggedright\footnotesize\color{sheetGrey}\textit{Related:}
+\texttt{linux-security-permissions} (capability sets, no\_new\_privs, Landlock timeline, Yama) ·
+\texttt{systemd-deep} (sandboxing directives) · \texttt{namespaces-cgroups-containers} (mount
+namespaces, rootless) · \texttt{linux-filesystems-storage} (read-only and \ct{nosuid} mounts)\par}
+
+\end{document}

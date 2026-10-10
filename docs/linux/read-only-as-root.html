@@ -1,0 +1,104 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Read-only root — read everything, change nothing, though started as root — folio</title><meta name="description" content="folio — one subject, one A4 page: dense facts and visualisations to remember it by"><link rel="icon" href="/static/favicon.svg" type="image/svg+xml"><meta name="theme-color" content="#0a5fd6"><link rel="preload" href="/static/fonts/rajdhani/Rajdhani-Medium.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/static/fonts/rajdhani/Rajdhani-Bold.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/static/css/all.css"><link rel="stylesheet" href="/static/css/hightlight.css"><link rel="stylesheet" href="/static/css/sheet.css"></head><body><img class="folio-print" src="/linux/read-only-as-root.svg" alt="" aria-hidden="true"><div class="container"><div class="sidebar"><nav class="site-nav"><h2 class="intro"><a href="/">folio</a></h2><p class="tagline">one subject, one A4 page</p><details class="contents side-fold" open><summary><span class="contents-label side-fold-label">Filter</span><svg class="chevron" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg></summary><form class="side-filter" action="/folios.html" method="get" data-list="/folios.html"><input class="side-search" type="search" name="q" placeholder="search the folios…" aria-label="Search the folios" autocomplete="off"><p class="group">Area</p><ul class="posts side-areas"><li><a class="side-area" href="/folios.html" data-area="">all areas<span class="count">311</span></a></li><li><a class="side-area" href="/folios.html?area=ai" data-area="ai">ai<span class="count">3</span></a></li><li><a class="side-area" href="/folios.html?area=architecture" data-area="architecture">architecture<span class="count">15</span></a></li><li><a class="side-area" href="/folios.html?area=ble" data-area="ble">ble<span class="count">2</span></a></li><li><a class="side-area" href="/folios.html?area=c" data-area="c">c<span class="count">5</span></a></li><li><a class="side-area" href="/folios.html?area=cicd" data-area="cicd">cicd<span class="count">4</span></a></li><li><a class="side-area" href="/folios.html?area=cross-platform" data-area="cross-platform">cross-platform<span class="count">18</span></a></li><li><a class="side-area" href="/folios.html?area=crypto" data-area="crypto">crypto<span class="count">5</span></a></li><li><a class="side-area" href="/folios.html?area=cs" data-area="cs">cs<span class="count">6</span></a></li><li><a class="side-area" href="/folios.html?area=debugging" data-area="debugging">debugging<span class="count">9</span></a></li><li><a class="side-area" href="/folios.html?area=design" data-area="design">design<span class="count">16</span></a></li><li><a class="side-area" href="/folios.html?area=dev-tools" data-area="dev-tools">dev-tools<span class="count">2</span></a></li><li><a class="side-area" href="/folios.html?area=engineering" data-area="engineering">engineering<span class="count">14</span></a></li><li><a class="side-area" href="/folios.html?area=ios-platform" data-area="ios-platform">ios-platform<span class="count">49</span></a></li><li><a class="side-area" href="/folios.html?area=ios-swift" data-area="ios-swift">ios-swift<span class="count">16</span></a></li><li><a class="side-area" href="/folios.html?area=iot" data-area="iot">iot<span class="count">1</span></a></li><li><a class="side-area" href="/folios.html?area=javascript" data-area="javascript">javascript<span class="count">5</span></a></li><li><a class="side-area current" href="/folios.html?area=linux" data-area="linux">linux<span class="count">9</span></a></li><li><a class="side-area" href="/folios.html?area=macos" data-area="macos">macos<span class="count">3</span></a></li><li><a class="side-area" href="/folios.html?area=networking" data-area="networking">networking<span class="count">17</span></a></li><li><a class="side-area" href="/folios.html?area=os" data-area="os">os<span class="count">4</span></a></li><li><a class="side-area" href="/folios.html?area=react-native" data-area="react-native">react-native<span class="count">28</span></a></li><li><a class="side-area" href="/folios.html?area=recall" data-area="recall">recall<span class="count">1</span></a></li><li><a class="side-area" href="/folios.html?area=runtime" data-area="runtime">runtime<span class="count">3</span></a></li><li><a class="side-area" href="/folios.html?area=security" data-area="security">security<span class="count">12</span></a></li><li><a class="side-area" href="/folios.html?area=security-build" data-area="security-build">security-build<span class="count">10</span></a></li><li><a class="side-area" href="/folios.html?area=swift" data-area="swift">swift<span class="count">28</span></a></li><li><a class="side-area" href="/folios.html?area=swiftui" data-area="swiftui">swiftui<span class="count">16</span></a></li><li><a class="side-area" href="/folios.html?area=testing" data-area="testing">testing<span class="count">7</span></a></li><li><a class="side-area" href="/folios.html?area=typescript" data-area="typescript">typescript<span class="count">3</span></a></li></ul><noscript><button class="side-apply" type="submit">Search</button></noscript></form></details></nav></div><div class="scroll"><div class="content folio-page"><h1 class="title">Read-only root — read everything, change nothing, though started as root</h1><div id="post"><article class="sheet">
+<p class="sheet-kicker">linux · folio</p>
+<p class="sheet-oneliner"><strong>In one line:</strong> Root is <strong>two</strong> things: about 41 <strong>capabilities</strong> and <strong>uid 0</strong>, the owner
+of most files and the uid that services trust. To read like root and write like nobody, drop
+<em>both</em>: an ordinary uid that keeps only <code>CAP_DAC_READ_SEARCH</code> (+ <code>no_new_privs</code>, a
+cut bounding set), then Landlock. A read-only mount view or Landlock <em>as uid 0</em> stops the
+process’s own writes, but PID 1 still runs a command for it outside every sandbox.</p>
+<p class="sheet-tools"><a class="sheet-download" href="read-only-as-root.pdf" download>Download PDF</a> <a href="read-only-as-root.svg" title="The sheet as printed, one page">Print view</a> <a href="https://github.com/artur-gurgul/folio.gurgul.pro/blob/main/src/linux/read-only-as-root.tex">LaTeX source</a></p>
+<section class="sheet-section">
+<figure class="sheet-figure"><img src="read-only-as-root-fig1.svg" width="625" height="121" class="wide" alt="Read-only root — read everything, change nothing, though started as root — figure 1" loading="lazy"></figure>
+<h3 class="sheet-hd"><span class="c-sheetblue">Root is two things — a read-only process must lose both</span></h3>
+<ul>
+<li><strong>Capabilities</strong> (0–40): <code>DAC_OVERRIDE</code> skips rwx · <code>DAC_READ_SEARCH</code> reads  any file, searches any directory, <em>and</em> <code>open_by_handle_at(2)</code> ·  <code>SYS_ADMIN</code> mounts and remounts · <code>SETUID</code>/<code>SETGID</code> are what <code>sudo</code> needs.</li>
+<li><strong>uid 0 as owner</strong>: DAC asks the <em>owner</em> triple first, so uid 0 with an  <strong>empty</strong> capability set still writes every root-owned file with the owner-w bit  (<code>/etc/passwd</code> is <code>root 0644</code>), signals every uid-0 process, and is trusted by  services that judge the caller’s uid.</li>
+</ul>
+<h3 class="sheet-hd"><span class="c-sheetblue">1 · Drop uid 0, keep one capability (setpriv)</span></h3>
+<pre class="sheet-code"><code class="hljs language-bash"><span class="hljs-built_in">sudo</span> setpriv --reuid=user --regid=user --init-groups \
+  --inh-caps=+dac_read_search --ambient-caps=+dac_read_search \
+  --bounding-set=-all,+dac_read_search --no-new-privs  CMD</code></pre>
+<ul>
+<li>Ambient needs the cap in inheritable; it survives <code>execve</code> of a plain binary, so the  children read too. Result: <code>CapEff 0x4</code> (bit 2), <code>NoNewPrivs 1</code>.</li>
+<li><code>-all</code>: no process of the tree ever holds another capability, a setuid-root binary  included.</li>
+<li>Read-only for the <em>system</em>, not the account: <code>$HOME</code>, <code>/tmp</code> stay writable.</li>
+<li>It reads <em>files</em>, not processes: another uid’s <code>/proc/PID/environ</code>, <code>mem</code>  … pass a ptrace access check (<code>PTRACE_MODE_READ_FSCREDS</code>) instead.</li>
+<li>Unit form: <code>User=</code> · <code>AmbientCapabilities=CAP_DAC_READ_SEARCH</code> ·  <code>CapabilityBoundingSet=</code> the same · <code>NoNewPrivileges=yes</code>.</li>
+</ul>
+<h3 class="sheet-hd"><span class="c-sheetblue">2 · Stay root in a read-only mount view (systemd)</span></h3>
+<pre class="sheet-code"><code class="hljs language-bash"><span class="hljs-built_in">sudo</span> systemd-run --pty --<span class="hljs-built_in">wait</span> --collect \
+  -p ProtectSystem=strict -p ReadWritePaths=/out \
+  -p ProtectKernelTunables=<span class="hljs-built_in">yes</span> -p ProtectControlGroups=<span class="hljs-built_in">yes</span> \
+  -p PrivateDevices=<span class="hljs-built_in">yes</span> -p NoNewPrivileges=<span class="hljs-built_in">yes</span> \
+  -p CapabilityBoundingSet=CAP_DAC_READ_SEARCH  CMD</code></pre>
+<ul>
+<li><code>strict</code>: the whole tree read-only in the unit’s own mount namespace, <strong>except</strong>  <code>/dev</code>, <code>/proc</code>, <code>/sys</code> <span class="math">→</span> <code>ProtectKernelTunables</code> (<code>/proc/sys</code>,  <code>/sys</code>), <code>ProtectControlGroups</code> (<code>/sys/fs/cgroup</code>), <code>PrivateDevices</code> (a  <code>/dev</code> of pseudo devices only).</li>
+<li>Keep <code>CAP_SYS_ADMIN</code> and one <code>mount -o remount,rw</code> undoes the view.</li>
+<li>Measured: uid 0 here ran with <code>CapEff 0x4</code> — a full set is not part of being uid 0;  the bounding set caps root too.</li>
+<li><code>--pty</code> / <code>--pipe</code>: output to you, not the journal · <code>--wait --collect</code>: block,  leave no failed unit.</li>
+</ul>
+<h3 class="sheet-hd"><span class="c-sheetblue">3 · Landlock: the process locks itself (5.13+)</span></h3>
+<ul>
+<li>Unprivileged; enforcing needs <code>no_new_privs</code> (or <code>CAP_SYS_ADMIN</code>);  <strong>no way to remove</strong> it; inherited by every child; binds <strong>any uid</strong>,  root included.</li>
+<li><code>landlock_create_ruleset(NULL, 0, ..._VERSION)</code> <span class="math">→</span> highest ABI (6 on 6.12).  Raw <code>syscall(2)</code>, as in the man page’s synopsis.</li>
+<li><strong>Read-only recipe</strong>: <em>handle</em> every write right (<code>WRITE_FILE</code>,  <code>REMOVE_*</code>, <code>MAKE_*</code>, <code>REFER</code>, <code>TRUNCATE</code>), add <strong>no rule</strong> <span class="math">→</span>  no write anywhere; read and execute stay untouched.</li>
+<li>Only <strong>handled</strong> rights are denied; the rest pass (<code>REFER</code> is denied as soon as  Landlock is on). Older kernel: drop the rights its ABI lacks, the documented  <strong>best-effort</strong> pattern.</li>
+<li>ptrace only into a sub-domain · ABI 6 scopes signals + abstract UNIX sockets · ABI 9:  <code>FS_RESOLVE_UNIX</code> gates pathname sockets made outside the domain.</li>
+</ul>
+<pre class="sheet-code"><code class="hljs language-c"><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/landlock.h&gt;</span> <span class="hljs-comment">/* + sys/syscall.h, sys/prctl.h */</span></span>
+<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">landlock_ruleset_attr</span> <span class="hljs-title">ra</span> =</span> { .handled_access_fs =
+  LANDLOCK_ACCESS_FS_WRITE_FILE  | LANDLOCK_ACCESS_FS_TRUNCATE |
+  LANDLOCK_ACCESS_FS_REMOVE_FILE | LANDLOCK_ACCESS_FS_REMOVE_DIR |
+  LANDLOCK_ACCESS_FS_MAKE_REG    | <span class="hljs-comment">/* + every MAKE_*, REFER */</span>
+  <span class="hljs-number">0</span> };
+<span class="hljs-type">int</span> fd = syscall(SYS_landlock_create_ruleset, &amp;ra, <span class="hljs-keyword">sizeof</span> ra, <span class="hljs-number">0</span>);
+prctl(PR_SET_NO_NEW_PRIVS, <span class="hljs-number">1</span>, <span class="hljs-number">0</span>, <span class="hljs-number">0</span>, <span class="hljs-number">0</span>);
+syscall(SYS_landlock_restrict_self, fd, <span class="hljs-number">0</span>); <span class="hljs-comment">/* no rule: no write */</span></code></pre>
+<h3 class="sheet-hd"><span class="c-sheetblue">The door out: uid 0 asks PID 1</span></h3>
+<figure class="sheet-figure"><img src="read-only-as-root-fig2.svg" width="305" height="70" alt="Read-only root — read everything, change nothing, though started as root — figure 2" loading="lazy"></figure>
+<p>Measured: <code>systemd-run --wait true</code> (a D-Bus <code>StartTransientUnit</code>) <strong>succeeded</strong> inside 2 and 3, and was refused as uid 1000. run0 uses the same door (a transient unit started by PID 1). So 2 and 3 alone are <strong>hardening</strong>, not a boundary against root; only 1 changes who the process is. Possible ways to shut the door, not measured: <code>RestrictAddressFamilies=</code> without <code>AF_UNIX</code>, or hiding the bus socket (<code>InaccessiblePaths=</code>); Landlock ABI 9’s <code>FS_RESOLVE_UNIX</code><span class="unverified">(unverified)</span>.</p>
+<h3 class="sheet-hd"><span class="c-sheetblue">Getting root back — two independent guards</span></h3>
+<p><table class="sheet-table">
+<thead>
+<tr><th><strong>bounding set</strong></th><th><strong><code>no_new_privs</code></strong></th><th><strong><code>sudo -n true</code></strong> (passwordless)</th></tr>
+</thead>
+<tbody>
+<tr><td><code>-all,+dac_read_search</code></td><td>on</td><td>refused</td></tr>
+<tr><td><code>-all,+dac_read_search</code></td><td>off</td><td>refused: a setuid exec gains caps only inside B</td></tr>
+<tr><td>full</td><td>on</td><td>refused: setuid / file caps no longer grant</td></tr>
+<tr><td>full</td><td>off</td><td><span class="c-sheetred"><strong>full root again</strong></span></td></tr>
+</tbody>
+</table></p>
+<h3 class="sheet-hd"><span class="c-sheetblue">Traps</span></h3>
+<ul>
+<li class="trap">Moving every uid off 0 <strong>clears</strong> P, E and A unless <code>SECBIT_KEEP_CAPS</code> — a  hand-rolled <code>setresuid()</code> then <code>capset()</code> ends with nothing.</li>
+<li class="trap">Yama <code>ptrace_scope=0</code> (classic): a tool running as <em>your</em> uid can trace your  shell and act through it. Use a dedicated account, scope <span class="math">≥</span>1, or Landlock.</li>
+<li class="trap"><code>DAC_READ_SEARCH</code> includes <code>open_by_handle_at(2)</code>: open by kernel handle, not  path — the 2014 <em>Shocker</em> Docker breakout (0.11.1 and older). Right for “read  everything”, never for a process meant to see less.</li>
+<li class="trap">Peer-authenticated services (PostgreSQL <code>peer</code>, the system bus) judge the real uid: as  root, the tool is someone else to them.</li>
+<li class="trap"><code>chroot</code> is no sandbox: chroot(2) itself says it is “not intended to be used for any  kind of security purpose”.</li>
+<li class="trap"><code>setcap cap_dac_read_search+ep tool</code> hands the capability to <strong>every</strong> caller  of that file, for good (read <code>/etc/shadow</code> through it). restic documents exactly this  for root-free backups, warns so, and prefers ambient capabilities; replacing the binary  drops the file caps. <code>no_new_privs</code> turns file caps off.</li>
+</ul>
+<h3 class="sheet-hd"><span class="c-sheetblue">Other approaches, and why they fall short</span></h3>
+<ul>
+<li><code>sudo -u nobody CMD</code>: no capability left, so root-only files simply fail.</li>
+<li><code>mount -o remount,ro /</code>: VFS <em>and</em> superblock — read-only for every process on the  host, not for one.</li>
+<li><code>mount --bind -o ro</code>: only that mount point; the original stays writable through its  own path.</li>
+<li>seccomp-bpf: sees the syscall number and raw args, never a path — it can refuse  <code>O_WRONLY</code> opens or <code>unlink</code>, not “everything except <code>/out</code>”.</li>
+</ul>
+<h3 class="sheet-hd"><span class="c-sheetblue">Check a process</span></h3>
+<ul>
+<li><code>grep -E &#39;^(Uid|Cap|NoNewPrivs)&#39; /proc/PID/status</code>. Measured <code>CapEff</code>:  plain root <code>000001ffffffffff</code> (41 bits, 0–40) · option 1 <code>0000000000000004</code>.</li>
+<li><code>setpriv --dump</code> (util-linux, no extra package): uid / euid / gid, groups,  <code>no_new_privs</code>, the inheritable, ambient and bounding sets <em>by name</em>, securebits,  the AppArmor profile.</li>
+<li>Landlock active? <code>landlock</code> in <code>/sys/kernel/security/lsm</code>. Yama:  <code>/proc/sys/kernel/yama/ptrace_scope</code>.</li>
+</ul>
+<h3 class="sheet-hd"><span class="c-sheetblue">Remember</span></h3>
+<p><strong>Read like root, write like nobody:</strong> ordinary uid + <code>DAC_READ_SEARCH</code> + cut bounding set + <code>no_new_privs</code>, then Landlock inside — the only row with no <span class="c-sheetred">YES</span>.</p>
+</section>
+<p class="sheet-related"><span class="sheet-related-label">Related:</span> <code>linux-security-permissions</code> (capability sets, no_new_privs, Landlock timeline, Yama) ·
+<code>systemd-deep</code> (sandboxing directives) · <code>namespaces-cgroups-containers</code> (mount
+namespaces, rootless) · <code>linux-filesystems-storage</code> (read-only and <code>nosuid</code> mounts)</p>
+<ul class="sheet-meta"><li class="sheet-label sheet-label-area"><a href="/folios.html?area=linux" title="area">linux</a></li><li class="sheet-label sheet-label-kind"><a href="/folios.html?kind=concept" title="kind">concept</a></li><li class="sheet-label sheet-label-platform"><a href="/folios.html?platform=backend" title="platform">backend</a></li><li class="sheet-label sheet-label-topic"><a href="/folios.html?topic=security" title="topic">security</a></li><li class="sheet-label sheet-label-topic"><a href="/folios.html?topic=platform-apis" title="topic">platform-apis</a></li><li class="sheet-tag"><a href="/folios.html?tag=capabilities">capabilities</a></li><li class="sheet-tag"><a href="/folios.html?tag=no-new-privs">no-new-privs</a></li><li class="sheet-tag"><a href="/folios.html?tag=landlock">landlock</a></li><li class="sheet-tag"><a href="/folios.html?tag=sandboxing">sandboxing</a></li><li class="sheet-tag"><a href="/folios.html?tag=sudo">sudo</a></li><li class="sheet-tag"><a href="/folios.html?tag=systemd">systemd</a></li><li class="sheet-tag"><a href="/folios.html?tag=least-privilege">least-privilege</a></li><li class="sheet-tag"><a href="/folios.html?tag=read-only">read-only</a></li><li class="sheet-tag"><a href="/folios.html?tag=setpriv">setpriv</a></li></ul>
+</article></div><p class="folio-actions"><a href="https://github.com/artur-gurgul/folio.gurgul.pro/issues/new?template=fact-correction.yml&amp;folio=linux%2Fread-only-as-root.tex">Report a problem</a><span class="sep"> ·</span><a href="https://github.com/artur-gurgul/folio.gurgul.pro/discussions/new?category=folio-comments&amp;title=Read-only%20root%20%E2%80%94%20read%20everything%2C%20change%20nothing%2C%20though%20started%20as%20root&amp;body=About%20the%20folio%3A%20https%3A%2F%2Ffolio.gurgul.pro%2Flinux%2Fread-only-as-root.html%0A%0A">Discuss this folio</a></p><div class="footer"><div class="disclaimer"><p>Free to use for anything, no attribution needed —
+<a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>. Bundled fonts: SIL OFL 1.1; code highlighting theme: BSD-3-Clause.</p></div></div></div></div></div><script>if (window.matchMedia('(max-width: 860px)').matches) {
+  var c = document.querySelector('details.contents');
+  if (c) c.open = false;
+}</script></body></html>
