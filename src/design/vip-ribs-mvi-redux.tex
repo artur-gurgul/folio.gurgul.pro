@@ -1,33 +1,41 @@
-% vip-ribs-mvi-redux.tex — map of iOS architectures beyond MVC/MVVM/VIPER: Clean Swift (VIP),
-% RIBs (Uber), MVI, Redux/ReSwift, TCA and the SwiftUI "MV" approach. One block per pattern —
-% its loop drawn at column width, its mechanism beside it — and a who-owns-state table.
-% Sources (checked 2026-10-05):
-%   clean-swift.com/clean-swift-ios-architecture · github.com/Clean-Swift/CleanStore (ListOrders scene;
-%     re-checked 2026-10-11: 6 files — ViewController, Interactor, Presenter, Router, Worker, Models)
-%   github.com/uber/RIBs (README, wiki) · github.com/uber/RIBs-iOS RIBs/Classes/Interactor.swift
-%   uber.com/blog/new-rider-app-architecture (2016-12-20)
-%   staltz.com/unidirectional-user-interface-architectures.html (2015-08-22)
-%   hannesdorfmann.com/android/mosby3-mvi-1 · redux.js.org (three principles; history of Redux)
-%   github.com/ReSwift/ReSwift (README, releases) · github.com/pointfreeco/swift-composable-architecture
-%   developer.apple.com/documentation/swiftui/managing-model-data-in-your-app
-%   objc.io/issues/13-architecture/viper (Gilbert, Stoll, 2014-06) · redux.js.org/faq/organizing-state
-%   developer.android.com/topic/architecture/ui-layer/events
+% vip-ribs-mvi-redux.tex — the iOS architectures past MVC/MVVM/VIPER as answers to three questions
+% (who owns the state, which way data moves, where effects run): Clean Swift (VIP), RIBs (Uber),
+% MVI (Cycle.js), Redux (and Flux before it), TCA, SwiftUI's "MV". Each one's loop, the idea that
+% makes it click, and the history that explains its quirk.
+% Sources (checked 2026-10-11):
+%   clean-swift.com/clean-swift-ios-architecture ("derived from the Clean Architecture proposed by
+%     Uncle Bob"; you "don't need to learn any testing or mocking frameworks") ·
+%     github.com/Clean-Swift/CleanStore (ListOrders scene: 6 files — ViewController, Interactor,
+%     Presenter, Router, Worker, Models)
+%   github.com/uber/RIBs README ("the cross-platform architecture framework behind many mobile apps
+%     at Uber"; "Business logic drives the app, not the view tree"; "a RIB does not have to have a
+%     view") and wiki (tutorial tree: LoggedOut, viewless LoggedIn, OffGame, Game) ·
+%     github.com/uber/RIBs-iOS RIBs/Classes/Interactor.swift · uber.com/blog/new-rider-app-architecture
+%   staltz.com/unidirectional-user-interface-architectures.html (2015-08-22: "A MVI tuple is a UI
+%     program") · cycle.js.org/dialogue.html ("both human and computer would be functions with
+%     inputs and outputs"; the human "a function from its senses to its actuators") ·
+%     cycle.js.org/drivers.html ("encapsulate all I/O effects in drivers", to keep main() pure)
+%   redux.js.org/understanding/history-and-design/history-of-redux (mid-2015, built to demonstrate
+%     time-travel debugging; Flux 2014: only Dispatcher.dispatch updates a store) ·
+%     redux.js.org/tutorials/fundamentals/part-2-concepts-data-flow (named after Array.reduce();
+%     "reduce a set of actions (over time) into a single state") · .../part-3-state-actions-reducers
+%     (no async logic or side effects in reducers) · github.com/ReSwift/ReSwift
+%   infoq.com/news/2014/05/facebook-mvc-flux (Flux "helped Facebook eliminate a chat bug that
+%     informed users they have a new message when it was not the case")
+%   github.com/pointfreeco/swift-composable-architecture README (TestStore: "Each step of the way we
+%     need to prove that state changed how we expect"; an effect that feeds data back "we must
+%     assert on that")
+%   developer.apple.com/documentation/swiftui/managing-model-data-in-your-app ·
+%     objc.io/issues/13-architecture/viper · developer.android.com/topic/architecture/ui-layer/events
 % @labels: area=design kind=architecture platform=ios discussion=5
 % @tags: vip, clean-swift, ribs, mvi, redux, reswift, mv-pattern, viper, interactor, unidirectional-data-flow, tca, observation
 \documentclass[8pt]{extarticle}
 \usepackage{printup-sheet}
 \usepackage{array}
 
-\lstdefinelanguage{SwiftSheet}{
-  morekeywords={protocol,class,final,struct,enum,func,var,let,weak,init,
-    if,else,return,guard,self,nil,try,await,async,private,some,is,
-    true,false,case,switch,default,static,in,AnyObject},
-  sensitive=true, morecomment=[l]{//}, morestring=[b]",
-  literate={->}{{\hbox{-}\hbox{>}}}2 {==}{{\hbox{=}\hbox{=}}}2 {??}{{\hbox{?}\hbox{?}}}2}
-
 % Every loop is drawn for ONE 80 mm column, with its boxes at the body's size (8 pt) and its
-% labels at 7 pt: four loops in one row across the page needed 5–6 pt labels (owner,
-% 2026-10-11: "rearange diagrams the way we do not need to make text smaller").
+% labels at 7 pt (maintainer, 2026-10-11: "rearange diagrams the way we do not need to make text
+% smaller").
 \tikzset{
   rb/.style={box, font=\normalsize, minimum width=17mm, minimum height=7.5mm, inner sep=2.5pt},
   vw/.style={rb, draw=sheetBlue, fill=sheetBlue!8},
@@ -35,11 +43,12 @@
   pr/.style={rb, draw=sheetOrange, fill=sheetOrange!10},
   rt/.style={rb, draw=sheetBrown, fill=sheetBrown!10},
   gy/.style={rb, draw=sheetGrey, fill=black!4},
-  sub/.style={font=\small},
+  you/.style={rb, draw=sheetRed, fill=sheetRed!8, rounded corners=8pt},
   lbl/.style={font=\small, text=black!75, inner sep=1.5pt, align=center},
   note/.style={font=\small, text=sheetGreen!50!black, align=center},
   tn/.style={draw=sheetGreen!60!black, fill=sheetGreen!10, rounded corners=2pt, font=\normalsize,
              inner sep=2pt, align=center, minimum width=15mm, minimum height=7mm},
+  st/.style={circle, draw=sheetBlue, thick, fill=sheetBlue!8, font=\small, minimum size=7mm, inner sep=0pt},
 }
 
 \begin{document}
@@ -47,26 +56,22 @@
 
 \sheettitle{VIP · RIBs · MVI · Redux · MV — the architecture map}{design · folio}
 
-\oneliner{Every iOS architecture answers three questions: \textbf{who owns the state},
-\textbf{which way does data flow}, and \textbf{where do side effects live}. \textbf{VIP} (Clean
-Swift) makes each screen a one-way \emph{cycle} of three objects; \textbf{RIBs} (Uber) drive the app
-by a \emph{tree of business logic}, not of views; \textbf{MVI} and \textbf{Redux} keep one
-immutable state changed only by a reducer; \textbf{TCA} is Redux made composable; \textbf{MV} says
-SwiftUI views plus \texttt{@Observable} models are already enough.}
+\oneliner{Every UI architecture answers three questions — \textbf{who owns the state},
+\textbf{which way data moves}, \textbf{where side effects run} — and these patterns differ only in
+their answers.}
 
-% No "Data flow" column: each pattern's loop below draws it (say a fact once).
 \vspace{2pt}
-{\small\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.05}
-\noindent\begin{tabular}{@{}>{\raggedright\arraybackslash}p{20mm}>{\raggedright\arraybackslash}p{36mm}>{\raggedright\arraybackslash}p{36mm}>{\raggedright\arraybackslash}p{28mm}>{\raggedright\arraybackslash}p{37mm}@{}}
+{\small\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.08}
+\noindent\begin{tabular}{@{}>{\raggedright\arraybackslash}p{14mm}>{\raggedright\arraybackslash}p{40mm}>{\raggedright\arraybackslash}p{56mm}>{\raggedright\arraybackslash}p{44mm}@{}}
 \toprule
-\textbf{Pattern} & \textbf{State lives in} & \textbf{Testability} & \textbf{Boilerplate} & \textbf{Fits} \\
+ & \textbf{owns the state} & \textbf{data moves} & \textbf{side effects run in} \\
 \midrule
-VIP & Interactor (+ \texttt{DataStore}) & high: spy the next role & high: 6 files per scene & UIKit apps, per-scene rigour \\
-RIBs & each RIB's Interactor & high: I/R/B behind protocols & very high, codegen & huge apps, hundreds of engineers \\
-MVI & one immutable screen State & high: pure reducer & medium & complex screens, Android parity \\
-Redux / ReSwift & one global Store & high reducers; effects harder & medium–high & shared app-wide state \\
-TCA & Store tree of features & very high: \texttt{TestStore} & high & big SwiftUI teams \\
-MV & \texttt{@Observable} models & models yes, view logic no & low & SwiftUI small–mid apps \\
+\textbf{VIP} & the scene's Interactor & one way round: VC $\to$ Interactor $\to$ Presenter $\to$ VC & Workers the Interactor calls \\
+\textbf{RIBs} & each RIB's Interactor & down a tree of business logic; listeners report up & the Interactor, as Rx subscriptions \\
+\textbf{MVI} & one immutable State per screen & View $\to$ \emph{you} $\to$ Intent $\to$ Model $\to$ View & drivers, outside the pure program \\
+\textbf{Redux} & one Store for the whole app & dispatch $\to$ reducer $\to$ every subscriber & middleware (thunks) — never a reducer \\
+\textbf{TCA} & one Store, scoped per feature & actions into reducers composed into one & the Effects a reducer returns \\
+\textbf{MV} & \texttt{@Observable} models & the view reads the model and calls it & the model's own methods \\
 \bottomrule
 \end{tabular}}
 
@@ -74,7 +79,7 @@ MV & \texttt{@Observable} models & models yes, view logic no & low & SwiftUI sma
 \raggedright
 
 % ── VIP ────────────────────────────────────────────────────────────────────────────────────
-\section{VIP (Clean Swift)}
+\section{VIP — Clean Swift}
 \noindent\begin{tikzpicture}[sheet]
   \path[use as bounding box] (0,-0.62) rectangle (8,2.08);
   \node[vw] (vc) at (4.0,1.7) {ViewController};
@@ -86,58 +91,64 @@ MV & \texttt{@Observable} models & models yes, view logic no & low & SwiftUI sma
   \node[rt] (ro) at (1.15,-0.3) {Router \textnormal{\small owned by VC}};
   \node[gy] (wo) at (6.85,-0.3) {Worker \textnormal{\small API, DB}};
   \draw[flow] (in) -- (wo);
-  \node[note] at (4.0,-0.3) {one-way cycle,\\one per scene};
+  \node[note] at (4.0,-0.3) {turns one way only};
 \end{tikzpicture}
 
-Each role is a protocol: VC = \texttt{DisplayLogic}, Interactor = \texttt{BusinessLogic} (holds the
-\texttt{DataStore}), Presenter = \texttt{PresentationLogic} (formats the \emph{ViewModel}, calls
-\texttt{display…}). \textbf{Router} (\texttt{RoutingLogic} + \texttt{DataPassing}) navigates,
-passing data via the \texttt{DataStore}. Models nest per use case
-(\texttt{ListOrders.FetchOrders.Request}). Older templates: \texttt{…Input}/\texttt{…Output}
-protocols, wired by a \textbf{Configurator}.
-
-\section{One VIP use case}
-\begin{lstlisting}[language=SwiftSheet]
-enum ListOrders { enum Fetch {          // per use case
-  struct Request {}
-  struct Response { let orders: [Order] }
-  struct ViewModel { let rows: [String] } } }
-protocol ListOrdersDisplayLogic: AnyObject {
-  func display(_ vm: ListOrders.Fetch.ViewModel) }
-final class ListOrdersInteractor {      // BusinessLogic
-  var presenter: ListOrdersPresenter?; let worker = OrdersWorker()
-  func fetch(_ r: ListOrders.Fetch.Request) {
-    worker.load { self.presenter?.present(.init(orders: $0)) } } }
-final class ListOrdersPresenter {       // PresentationLogic
-  weak var viewController: ListOrdersDisplayLogic?  // no cycle
-  func present(_ r: ListOrders.Fetch.Response) {
-    viewController?.display(.init(rows: r.orders.map(\.title))) } }
-\end{lstlisting}
+Uncle Bob's Clean Architecture, cut down to \textbf{one screen}. Because the cycle turns only one
+way, each role is tested alone against a hand-written \textbf{spy of the next role} — Clean
+Swift's pitch is that you ``don't need to learn any testing or mocking frameworks''. The price is
+ceremony: \textbf{6 files per scene}.
+\begin{itemize}
+  \trap{``VIP is VIPER renamed.'' VIPER's Presenter sits \emph{between} View and Interactor,
+        both ways, and Entities stay in the Interactor; VIP is a one-way cycle.}
+\end{itemize}
 
 % ── MVI ────────────────────────────────────────────────────────────────────────────────────
-\section{MVI}
+\section{MVI — Cycle.js}
 \noindent\begin{tikzpicture}[sheet]
-  \path[use as bounding box] (0,-0.5) rectangle (8,1.85);
-  \node[vw] (mv) at (4.0,1.5) {View \textnormal{\small\texttt{render(state)}}};
-  \node[lg] (mm) at (1.3,0.4) {Model\\[-1pt]\textnormal{\small actions $\to$ state}};
-  \node[pr] (mi) at (6.7,0.4) {Intent\\[-1pt]\textnormal{\small events $\to$ actions}};
-  \draw[flow] (mv.east) -| node[lbl, right, pos=0.75]{events} (mi.north);
+  \path[use as bounding box] (0,-0.5) rectangle (8,2.05);
+  \node[vw] (mv) at (3.3,1.6) {View \textnormal{\small\texttt{render(state)}}};
+  \node[you] (u) at (6.85,1.6) {you\\[-1pt]\textnormal{\small senses $\to$ hands}};
+  \node[lg] (mm) at (1.1,0.35) {Model\\[-1pt]\textnormal{\small actions $\to$ state}};
+  \node[pr] (mi) at (6.85,0.35) {Intent\\[-1pt]\textnormal{\small events $\to$ actions}};
+  \draw[flow] (mv) -- node[lbl, above]{screen} (u);
+  \draw[flow] (u) -- node[lbl, left]{events} (mi);
   \draw[flow] (mi) -- node[lbl, above]{actions} (mm);
   \draw[flow] (mm.north) |- node[lbl, left, pos=0.3]{state} (mv.west);
-  \node[note] at (4.0,-0.3) {one immutable state per screen · RxJS Observables in Cycle.js};
 \end{tikzpicture}
-% (no text under the loop: it carries all of MVI — the View is a pure render(state))
 
-\section{MV and TCA}
-\textbf{MV}: no per-screen ViewModel; logic lives in \texttt{@Observable} models (iOS 17, macOS 14).
-A view updates only when a property its \texttt{body} reads changes. Own with \texttt{@State},
-share with \texttt{.environment(model)}, read with \texttt{@Environment(Model.self)}, bind with
-\texttt{@Bindable}. The \texttt{Observable} protocol alone observes nothing; the
-\texttt{@Observable} macro does. \textbf{TCA}: State · Action · Reducer · Store; effects and dependencies are
-injectable, and \texttt{TestStore} asserts every state change and effect.
+\textbf{You are the other half of the loop.} Cycle.js treats the interaction as a dialogue: ``both
+human and computer would be functions with inputs and outputs'' — the screen is your input, your
+events are its input. The program stays \textbf{pure}; \emph{drivers} do all the I/O. ``A MVI tuple
+is a UI program'' (Staltz, 2015).
+\begin{itemize}
+  \trap{A one-off message kept in state shows again on every re-render, until the view
+        reports it shown and the state clears it.}
+\end{itemize}
+
+% ── MV and TCA ─────────────────────────────────────────────────────────────────────────────
+\section{TCA and MV}
+\textbf{TCA} is Redux with the effects brought inside: a reducer \emph{returns} its effects as
+values, so the TestStore makes you prove every step — ``each step of the way we need to prove that
+state changed how we expect'', and an effect that feeds data back must be asserted too.
+\textbf{MV} drops the ViewModel: SwiftUI tracks the properties \texttt{body} reads, one by one, so a
+plain \texttt{@Observable} model can sit right behind the view. The \texttt{Observable} protocol
+alone observes nothing; the macro does.
+
+\noindent\begin{tikzpicture}[sheet, x=1mm, y=1mm]
+  % two writes to the same model, two outcomes (a boxed model first: its labels ran over the box)
+  \path[use as bounding box] (0,0) rectangle (80,13);
+  \node[vw, minimum width=27mm, minimum height=10mm, align=center] (b) at (66,6.5) {\texttt{body}\\[-1pt]\textnormal{\small\texttt{Text(m.title)}}};
+  \node[font=\normalsize\ttfamily, anchor=west, inner sep=0pt] (t) at (0,10) {m.title = "…"};
+  \draw[flow, draw=sheetGreen!60!black, very thick] (t.east) ++(1.5,0) -- node[lbl, above, text=sheetGreen!45!black]{\textbf{body re-runs}} (b.west |- t.east);
+  \node[font=\normalsize\ttfamily, anchor=west, inner sep=0pt, text=black!50] (c) at (0,3) {m.count += 1};
+  \node[lbl, anchor=west, text=black!55] at (22,3) {nothing: never read};
+\end{tikzpicture}
+
+\columnbreak
 
 % ── RIBs ───────────────────────────────────────────────────────────────────────────────────
-\section{RIBs (Uber)}
+\section{RIBs — Uber}
 \noindent\begin{tikzpicture}[sheet]
   \path[use as bounding box] (0,-0.9) rectangle (8,2.2);
   \node[tn] (root) at (4.0,1.85) {Root · R · I · V};
@@ -148,52 +159,56 @@ injectable, and \texttt{TestStore} asserts every state change and effect.
   \draw[flow] (root) -- (lo); \draw[flow] (root) -- (li);
   \draw[flow] (li) -- (og); \draw[flow] (li) -- (tt);
   \draw[hot] (tt.north east) to[bend right=50] (li.east);
-  \node[lbl, align=center] at (1.4,-0.12) {Router attaches /\\detaches children};
+  \node[lbl, align=center] at (1.4,-0.12) {R·I·B = Router,\\Interactor, Builder};
   \node[note] at (4.0,-0.72) {tree of \emph{logic}; views follow · \textcolor{sheetOrange}{orange = Listener (up)}};
 \end{tikzpicture}
 
-\textbf{R}outer · \textbf{I}nteractor · \textbf{B}uilder (+ Component for dependencies, optional
-Presenter and View). The Interactor holds business logic and Rx subscriptions, alive between
-\texttt{didBecomeActive()} and \texttt{willResignActive()}; bind with
-\texttt{disposeOnDeactivate(interactor:)}. Builder (factory + DI) creates the unit and is the only
-part that knows the DI system. Up: a \texttt{Listener} the
-parent implements; down: Rx streams or \texttt{build()} arguments.
+\textbf{``Business logic drives the app, not the view tree.''} LoggedIn has no view at all: it
+only decides which child is attached, OffGame or Game, and the screen follows. RIBs came out of
+Uber's rider-app rewrite, when a few hundred engineers shared one MVC app and its
+\texttt{RequestViewController} had grown from 300 to 3,000+ lines. The same tree runs on iOS
+and Android.
+\begin{itemize}
+  \trap{The Router is not ``just navigation'': it attaches child RIBs from Interactor
+        output; screens follow.}
+\end{itemize}
 
-\textbf{Why:} Uber's rider app was MVC grown to a few hundred engineers, one
-\texttt{RequestViewController} from 300 to 3,000+ lines. RIBs make \textbf{business logic, not the
-view tree, drive routing}.
-
-% ── Redux / ReSwift ────────────────────────────────────────────────────────────────────────
-\section{Redux / ReSwift}
+% ── Redux ──────────────────────────────────────────────────────────────────────────────────
+\section{Redux — and Flux before it}
 \noindent\begin{tikzpicture}[sheet]
   \path[use as bounding box] (0,-0.82) rectangle (8,2.12);
-  \node[vw] (rv) at (4.0,1.75) {View \textnormal{\small\texttt{StoreSubscriber}}};
+  \node[vw] (rv) at (4.0,1.75) {View \textnormal{\small\texttt{subscriber}}};
   \node[gy] (mw) at (6.8,0.98) {Middleware};
   \node[lg] (rr) at (6.8,-0.12) {Reducer \textnormal{\small pure}};
   \node[rt] (rs) at (1.4,0.35) {Store\\[-1pt]\textnormal{\small\textbf{one} app State}};
-  % the label rides ABOVE the horizontal run: left of the drop it sat on the View box's corner
   \draw[flow] (rv.east) -| node[lbl, above, pos=0.3]{\texttt{dispatch(a)}} (mw.north);
   \draw[flow] (mw) -- (rr);
   \draw[flow] (rr.west) -- (rs.south east);
-  \draw[flow] (rs.north) |- node[lbl, left, pos=0.3, align=right]{\texttt{newState}\\\texttt{(state:)}} (rv.west);
-  \node[note] at (4.0,-0.65) {single source of truth · async: thunks (ReSwift-Thunk)};
+  \draw[flow] (rs.north) |- node[lbl, left, pos=0.3]{new state} (rv.west);
+  \node[note] at (4.0,-0.65) {single source of truth · effects in middleware};
 \end{tikzpicture}
 
-Redux's 3 principles: one store · state is read-only, changed only by an action · pure reducers
-(state + action $\to$ new state). ReSwift:
-\texttt{Store<AppState>(reducer:state:)}; \texttt{subscribe(self) \{ \$0.select(…) \}} narrows
-updates, skipping repeats of an \texttt{Equatable} substate.
+\textbf{State is a fold over actions.} Reducers are named after \texttt{Array.reduce()}: they
+``reduce a set of actions (over time) into a single state''.
 
-\section{Traps}
+\noindent\begin{tikzpicture}[sheet, x=1mm, y=1mm]
+  % the label sits UNDER the arc's lowest point: on the arc (first build) it ran into the text
+  \path[use as bounding box] (0,-12.5) rectangle (80,5);
+  \foreach \s/\x in {0/4, 1/26, 2/48, 3/70} \node[st] (s\s) at (\x,0) {$s_\s$};
+  \foreach \a/\f/\t in {1/0/1, 2/1/2, 3/2/3}
+    \draw[flow] (s\f) -- node[lbl, above]{$a_\a$} (s\t);
+  \draw[hot, dashed] (s3.south) to[bend left=16] (s0.south);
+  \node[lbl, text=sheetOrange] at (37,-10.5) {time travel: replay $a_1 \ldots a_k$ from $s_0$};
+\end{tikzpicture}
+
+That is why they must be \textbf{pure}: Redux was written in mid-2015 to show
+\textbf{time-travel debugging} — replay the actions up to any point and you have the state there.
+\textbf{Flux} (Facebook, 2014) began with a chat that told users they had a new message when they
+had none; its cure was one rule: only a dispatched action may change a store.
+
 \begin{itemize}
-  \trap{``VIP is VIPER renamed.'' VIPER (2014): Presenter \emph{between} View and Interactor,
-        both ways; Entities stay in the Interactor. VIP: a one-way cycle.}
-  \trap{RIBs' Router is not ``just navigation'': it attaches child RIBs from Interactor
-        output; screens follow.}
-  \trap{Redux: subscribers hear every change unless they \texttt{select} a slice; local UI
-        state (\texttt{isDropdownOpen}) stays out of the store.}
-  \trap{A one-off message kept in state shows again on every re-render until the view
-        reports it shown and the state clears it.}
+  \trap{Every subscriber hears every change unless it \texttt{select}s a slice; an open
+        dropdown does not belong in the store.}
 \end{itemize}
 
 \end{multicols}
